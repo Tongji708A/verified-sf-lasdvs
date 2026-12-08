@@ -1,0 +1,264 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{newtxtext}
+\usepackage[vvarbb]{newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usetikzlibrary{positioning}
+\usetikzlibrary{calc}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\dbltopfraction}{0.88}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\textfraction}{0.10}
+
+\definecolor{figBlue}{HTML}{0055B3}
+\definecolor{figAmber}{HTML}{B82514}
+\definecolor{figTeal}{HTML}{006B38}
+\definecolor{figNavy}{HTML}{003366}
+\definecolor{fillBlue}{HTML}{D9EAF9}
+\definecolor{fillAmber}{HTML}{FADBD2}
+\definecolor{fillTeal}{HTML}{D4EFE0}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+
+\newcommand{\LS}{\texorpdfstring{\textsf{LaSDVS}}{LaSDVS}}
+\newcommand{\LSP}{\texorpdfstring{\textsf{LaSDVS*}}{LaSDVS*}}
+\newcommand{\SFLS}{\texorpdfstring{\textsf{SF-LaSDVS}}{SF-LaSDVS}}
+
+\begin{document}
+
+\title{[Preliminary Work] Total Security Collapse and Trapdoor-Free Sequential-Ring Repair of the LaSDVS Post-Quantum Strong-Designated Verifier Signature}
+
+\author{Hao~Xu,~\IEEEmembership{Member,~IEEE}%
+\thanks{\textbf{Preliminary Working Draft (December 2026, not yet peer-reviewed).} H.~Xu is with the College of Electronic and Information Engineering, Tongji University, Shanghai, China (electronic mail \texttt{hxu@tongji.edu.cn}). \textbf{Disclaimer and Rights Statement.} This preliminary manuscript reports independent non-commercial academic research provided strictly ``AS IS'' without warranty of any kind. All external schemes analyzed in this preliminary manuscript remain the exclusive intellectual property and credit of their respective original authors. Companion preliminary verification artifacts are archived at \url{https://github.com/Tongji708A/verified-sf-lasdvs}.}}
+
+\maketitle
+
+\begin{abstract}
+Strong-designated verifier signatures authenticate messages exclusively for one designated verifier while preserving non-transferability and signer anonymity. Poddar et al.\ proposed \LS{} over $\mathcal{R}_q = \mathbb{Z}_q[X]/(X^{256}+1)$ ($q = 8\,380\,417$). They claimed strong unforgeability, non-transferability, signer privacy and non-delegatability with an $\mathcal{O}(\log q)$ signer secret key. We demonstrate polynomial-time breaks against all four security theorems and honest completeness. First, \textsf{SignKeyGen} samples twenty-eight integer scalars $\mathbf{s} \in \{-64,\dots,64\}^{28}$ and publishes $t(X) = \sum_{j=1}^{28} a_j(X) s_j \bmod q \in \mathcal{R}_q$ with $256$ public $\mathbb{Z}_q$-coefficients. Zero-query $\mathbb{F}_q$ Gaussian elimination recovers $sk_S$ in $0.026\,\mathrm{ms}$ ($100\%$). Second, verbatim \textsf{Verify} omits the $\sqrt{n}$ ring factor and rejects $100\%$ of honest signatures. Meanwhile, \textsf{Simul} requests gadget preimages below the Micciancio--Peikert smoothing bound. Third, we test ring-patched \LSP{} with $\mathbf{s} \in \mathcal{R}_q^{28}$. Unmasked responses $\mathbf{z} = \mathbf{s} c_1 + \mathbf{y}$ let any zero-key observer distinguish \textsf{Sign} from \textsf{Simul} ($100\%$, $\mathsf{Adv}^{\mathrm{NT}} = 0.500$). Fourth, subtracting candidate shifts $\mathbf{s}_b c_1$ breaks signer anonymity in one signature ($\mathsf{Adv}^{\mathrm{PSI}} = 0.500$). Fifth, \textsf{VerKeyGen} splits $sk_V = (\mathbf{R}_{b_0}, \mathbf{R}_{b_1})$ between \textsf{Verify} and \textsf{Simul}. Delegating $\mathbf{R}_{b_1}$ alone yields $100\%$ valid signatures without $\mathbf{R}_{b_0}$ extraction. We construct \SFLS{} using a unified single-secret sequential ring and a zero-error Fujisaki--Okamoto Module-LWE envelope ($\ge 165.3$-bit Core-SVP). Native C11 benchmarks and twenty-eight Lean~4.31.0 theorems confirm $0\%$ break rates, $0.485\,\mathrm{ms}$ verification, $5520\times$ smaller verifier keys and $66.1\%$ smaller signatures.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Cryptanalysis, designated verifier signatures, formal verification, lattice-based cryptography, Module-LWE, post-quantum cryptography.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+\begin{figure*}[!t]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw=figNavy, rounded corners=3pt, thick, align=center, minimum height=0.96cm, inner sep=4.2pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+\node[font=\footnotesize\bfseries, text=figAmber] at (-4.50, 2.72) {(a) Five Structural Failures Across \textsf{LaSDVS} and \textsf{LaSDVS*}};
+
+\node[box, fill=fillAmber, text width=4.38cm] (fspec) at (-6.95, 1.50) {Scalar $\mathbf{s} \in \{-64..64\}^{28}$ in $256$-Coeff $t(X)$\\Bound $\|\mathbf{z}\|_2 < 12\sqrt{28}$ \& $\sigma{=}8$ Trapdoor};
+\node[box, fill=fillAmber, text width=4.38cm] (fpat) at (-2.05, 1.50) {Unmasked $\mathbf{z} = \mathbf{s} c_1 + \mathbf{y}$ vs.\ $\mathbf{z}' \leftarrow \mathcal{D}_\sigma$\\Decoupled Dual Key $sk_V = (\mathbf{R}_{b_0}, \mathbf{R}_{b_1})$};
+
+\node[box, fill=fillAmber, text width=4.38cm] (fbrkl) at (-6.95, -0.78) {$100\%$ $0$-Sig PK Key Recovery ($0.026\,\mathrm{ms}$)\\$0\%$ Verbatim Honest Verification\\Theorem~1 (\textsf{SU-CMA}) Falsified};
+\node[box, fill=fillAmber, text width=4.38cm] (fbrkr) at (-2.05, -0.78) {$100\%$ $1$-Sig \textsf{NT} Break ($\mathsf{Adv}{=}0.500$)\\$100\%$ $1$-Sig \textsf{PSI} Signer ID ($\mathsf{Adv}{=}0.500$)\\$100\%$ Split-Key \textsf{ND} Delegation ($\mathbf{R}_{b_1}$ Only)};
+
+\draw[arr, figAmber] (fspec.south) -- node[left, font=\scriptsize] {ATK-1, 2} (fbrkl.north);
+\draw[arr, figAmber] (fpat.south) -- node[right, font=\scriptsize] {ATK-3, 4, 5} (fbrkr.north);
+
+\node[font=\footnotesize\bfseries, text=figBlue] at (5.05, 2.72) {(b) Trapdoor-Free Sequential-Ring Repair in \textsf{SF-LaSDVS}};
+
+\node[box, fill=fillBlue, text width=4.38cm] (pblind) at (2.60, 1.50) {Unified $32\,\mathrm{B}$ Seeds $\mathbf{s}_S, \mathbf{s}_V \in [-2,2]^{9 \times 256}$\\Rank-$(4,9)$ Sequential AOS Ring ($\Delta_{\mathrm{TV}}{=}0$)};
+\node[box, fill=fillBlue, text width=4.38cm] (pmask) at (7.50, 1.50) {Rank-$5$ Zero-Error FO-MLWE Envelope\\Noise $\le 10\,242 \ll \lfloor q/4 \rfloor$ ($204.6\times$ Margin)};
+
+\node[box, fill=fillTeal, text width=9.25cm] (pout) at (5.05, -0.78) {$0/1000$ Key/Malleability/Delegation Breaks, $\mathsf{Adv}^{\mathrm{NT}}{=}0.014$, $\mathsf{Adv}^{\mathrm{PSI}}{=}0.011$\\$\ge 165.3$-Bit Core-SVP, $0.485\,\mathrm{ms}$ Verify, $|sk_V| = 32\,\mathrm{B}$ ($5520\times$ Smaller), $|\sigma| = 14.50\,\mathrm{KiB}$ ($-66.1\%$), $28$ Lean~4 Proofs};
+
+\draw[arr, figBlue] (pblind.south) -- ($(pout.north)+(-2.45,0)$);
+\draw[arr, figBlue] (pmask.south) -- ($(pout.north)+(2.45,0)$);
+\draw[dashed, thick, gray!70] (0.28, -1.65) -- (0.28, 2.98);
+\end{tikzpicture}}
+\caption{Comparison between (a) the five polynomial-time failures across \LS{}~\cite{poddar2025lasdvs} and ring-patched \LSP{} and (b) our trapdoor-free \SFLS{} construction.}
+\label{fig:arch}
+\end{figure*}
+
+Designated verifier proofs were introduced by Jakobsson et al.~\cite{jakobsson1996designated} to restrict signature conviction to one chosen recipient. Saeednia et al.~\cite{saeednia2003efficient} strengthened this primitive to strong-designated verifier signatures (SDVS) so third parties cannot verify transcripts without $sk_V$. Lipmaa et al.~\cite{lipmaa2005designated} added non-delegatability (\textsf{ND}) so neither party can outsource signing rights without exposing a full secret key. Electronic voting and medical disclosures require post-quantum SDVS schemes~\cite{noh2023strong,susilo2024lattice}. Such protocols must satisfy strong unforgeability (\textsf{SU-CMA}), non-transferability (\textsf{NT}), signer privacy (\textsf{PSI}) and \textsf{ND}.
+
+Poddar et al.~\cite{poddar2025lasdvs} recently presented \LS{} over the Dilithium polynomial ring $\mathcal{R}_q = \mathbb{Z}_q[X]/(X^{256}+1)$ with prime $q = 8\,380\,417$~\cite{nist2024fips204}. Their design combines a Fiat--Shamir response~\cite{lyubashevsky2012lattice} with two Micciancio--Peikert gadget trapdoors~\cite{micciancio2012trapdoors}. \LS{} claims all four SDVS security properties in Theorems~1 through~4 alongside a headline $\mathcal{O}(\log q)$ signer secret key size in Table~2.
+
+We audit every algorithm and reduction in \LS{}~\cite{poddar2025lasdvs} and uncover a complete collapse of both completeness and security (Fig.~\ref{fig:arch}). First, \textsf{SignKeyGen} samples twenty-eight integer scalars $\mathbf{s} \in \{-d,\dots,d\}^{l+k}$ ($l+k=28$, $d=64$) and publishes $t(X) = \sum_{j=1}^{28} a_j(X) s_j \bmod q \in \mathcal{R}_q$. Because $t(X)$ exposes $n = 256 \gg 28$ linear equations over $\mathbb{F}_q$, zero-query Gaussian elimination recovers $sk_S$ in $0.026\,\mathrm{ms}$ ($100\%$). Second, verbatim \textsf{Verify} checks $\|\mathbf{z}\|_2 < \eta \sigma \sqrt{l+k} \approx 63.5$ without $\sqrt{n} = 16$ or $\|\mathbf{s} c_1\|_2$ and rejects $100\%$ of honest outputs. Meanwhile, \textsf{Simul} invokes gadget sampling at $\sigma = 8$ below the smoothing threshold. Third, we test ring-patched \LSP{} after lifting $\mathbf{s}$ to $\mathcal{R}_q^{28}$ and widening \textsf{Verify}. Because \textsf{Sign} omits rejection sampling ($\mathbf{z} = \mathbf{s} c_1 + \mathbf{y}$) while \textsf{Simul} samples $\mathbf{z}' \leftarrow \mathcal{D}_\sigma$, a zero-key observer breaks \textsf{NT} ($100\%$, $\mathsf{Adv}^{\mathrm{NT}} = 0.500$). Fourth, subtracting $\mathbf{s}_0 c_1$ versus $\mathbf{s}_1 c_1$ breaks \textsf{PSI} in one signature ($\mathsf{Adv}^{\mathrm{PSI}} = 0.500$). Fifth, \textsf{VerKeyGen} outputs two independent trapdoors $sk_V = (\mathbf{R}_{b_0}, \mathbf{R}_{b_1})$ used separately by \textsf{Verify} and \textsf{Simul}. Delegating $\mathbf{R}_{b_1}$ alone yields $100\%$ valid signatures while $\mathbf{R}_{b_0}$ remains information-theoretically unrecoverable.
+
+We repair all five defects in \SFLS{} without lattice trapdoors. \SFLS{} couples an Abe--Ohkubo--Suzuki (AOS) $1$-of-$2$ sequential ring~\cite{abe20021outofn} over rank-$(4,9)$ Module-SIS/MLWE keys with a deterministic zero-error rank-$5$ Fujisaki--Okamoto (FO) Module-LWE envelope~\cite{fujisaki1999secure,hofheinz2017modular}. Both \textsf{Verify} and \textsf{Simul} depend on a single $32\,\mathrm{B}$-seeded secret $\mathbf{s}_V$, enforcing \textsf{ND} via random-oracle forking while achieving exact conditional uniformity $\Delta_{\mathrm{TV}}(\textsf{Sign},\textsf{Simul}) = 0$.
+
+Our main contributions are summarized below.
+\begin{enumerate}
+\item \emph{Five-Vector Cryptanalysis of \LS{}.} We prove and empirically verify polynomial-time attacks breaking Theorems~1, 2, 3 and~4 plus honest verification in \LS{}~\cite{poddar2025lasdvs} ($1000/1000$ across all five failure modes).
+\item \emph{Trapdoor-Free \SFLS{} Construction.} We design a unified single-secret sequential-ring SDVS with a $204.6\times$ zero-error FO-MLWE margin and $\ge 165.3$-bit classical Core-SVP security across all four underlying lattice instances.
+\item \emph{C11 Benchmarks and Lean~4.31.0 Verification.} We provide reproducible C11 experiments ($0.485\,\mathrm{ms}$ verify, $5520\times$ smaller $sk_V$ and $66.1\%$ smaller signatures) and twenty-eight zero-\texttt{sorry} Lean~4.31.0 theorems.
+\end{enumerate}
+
+\section{Review of the \LS{} Specification}
+\label{sec:review}
+
+Let $\mathcal{R} = \mathbb{Z}[X]/(X^n+1)$ and $\mathcal{R}_q = \mathbb{Z}_q[X]/(X^n+1)$ with $n = 256$ and prime $q = 8\,380\,417 = 2^{23} - 2^{13} + 1$. Section~4.2 and Table~1 of~\cite{poddar2025lasdvs} set $k = \lceil \log_2 q \rceil = 23$, $l = 5$ ($l+k = 28$), $d = 64$, $\sigma = 8$ and $\eta = 1.5$. Sparse ternary challenges use weight $\kappa = 39$ ($c_1 \in \mathbf{B}_\kappa \subset \mathcal{R}_q$). Public parameters fix $\mathbf{a} \leftarrow \mathcal{R}_q^{l+k}$ and hash oracle $\mathcal{H}$.
+
+\begin{itemize}
+\item \textsf{SignKeyGen}$(pp)$ (\S4.2, line~664). Sample scalar secret $\mathbf{s} \leftarrow \{-d,\dots,d\}^{l+k}$ and output $sk_S = \mathbf{s}$ with public key $pk_S = t = \mathbf{a} \cdot \mathbf{s} \bmod q \in \mathcal{R}_q$.
+\item \textsf{VerKeyGen}$(pp)$ (line~668). Sample $\tilde{\mathbf{b}}_0, \tilde{\mathbf{b}}_1 \leftarrow \mathcal{R}_q^{l}$ and run \textsf{ringGenTrap} twice with tags $h_0 = h_1 = 1$ to obtain $\mathbf{b}_0, \mathbf{b}_1 \in \mathcal{R}_q^{l+k}$ and gadget trapdoors $\mathbf{R}_{\mathbf{b}_0}, \mathbf{R}_{\mathbf{b}_1} \in \mathcal{R}_q^{l \times k}$. Output $pk_V = (\mathbf{b}_0, \mathbf{b}_1)$ and $sk_V = (\mathbf{R}_{\mathbf{b}_0}, \mathbf{R}_{\mathbf{b}_1})$.
+\item \textsf{Sign}$(pp, sk_S, pk_S, pk_V, \mu)$ (line~675). Sample $s \leftarrow \mathcal{R}_q$ and $\mathbf{e}, \mathbf{y} \leftarrow \mathcal{D}_{\mathcal{R}_q^{l+k},\sigma}$. Compute $\mathbf{c}_0 = \mathbf{b}_0 \cdot s + \mathbf{e} \in \mathcal{R}_q^{l+k}$, $c_1 = \mathcal{H}(\mathbf{a}\cdot\mathbf{y} + \mathbf{b}_1\cdot\mathbf{e} \parallel t \parallel s \parallel \mu)$ and unmasked response $\mathbf{z} = \mathbf{s}\cdot c_1 + \mathbf{y} \bmod q \in \mathcal{R}_q^{l+k}$. Output $\mathsf{sig} = (\mathbf{c}_0, c_1, \mathbf{z})$ with $c_1$ sent in the clear.
+\item \textsf{Verify}$(pp, sk_V, pk_V, pk_S, \mathsf{sig}, \mu)$ (line~683). Check $0 < \|\mathbf{z}\|_2 < \eta \sigma \sqrt{l+k}$. Run \textsf{ringInvert}$(\mathbf{R}_{\mathbf{b}_0}, \mathbf{c}_0, \mathbf{b}_0)$ using only $\mathbf{R}_{\mathbf{b}_0}$ to recover $(s, \mathbf{e})$ and check $c_1 = \mathcal{H}(\mathbf{a}\cdot\mathbf{z} - t c_1 + \mathbf{b}_1\cdot\mathbf{e} \parallel t \parallel s \parallel \mu)$.
+\item \textsf{Simul}$(pp, sk_V, pk_V, pk_S, \mu)$ (line~692). Sample $s', u' \leftarrow \mathcal{R}_q$ and $\mathbf{z}' \leftarrow \mathcal{D}_{\mathcal{R}_q^{l+k},\sigma}$. Compute $c'_1 = \mathcal{H}(u' \parallel t \parallel s' \parallel \mu)$, run $\textsf{RingSample}(\mathbf{b}_1, h_1, \mathbf{R}_{\mathbf{b}_1}, u' - \mathbf{a}\cdot\mathbf{z} + t\cdot c'_1, \sigma)$ using only $\mathbf{R}_{\mathbf{b}_1}$ to obtain short $\mathbf{e}'$, set $\mathbf{c}'_0 = \mathbf{b}_0 \cdot s' + \mathbf{e}' \bmod q$ and output $\mathsf{sig}' = (\mathbf{c}'_0, c'_1, \mathbf{z}')$.
+\end{itemize}
+
+\section{Cryptanalysis of \LS{} and \LSP{}}
+\label{sec:attacks}
+
+\subsection{ATK-1 --- Zero-Query Public-Key Recovery of \texorpdfstring{$sk_S$}{skS}}
+
+Table~2 and \S5 of~\cite{poddar2025lasdvs} claim $|sk_S| = (l+k)\log_2(2d+1) \approx 197\,\mathrm{bits} = \mathcal{O}(\log q)$. This claim arises because \textsf{SignKeyGen} samples integer scalars $s_j \in \{-64,\dots,64\}$ rather than ring polynomials. Let $\mathrm{coeff}_i(p)$ denote the $X^i$ coefficient of $p(X) \in \mathcal{R}_q$. Because each $s_j \in \mathbb{Z}$ scales $a_j(X) \in \mathcal{R}_q$, the public polynomial $t(X)$ satisfies a noiseless linear system over $\mathbb{F}_q$.
+\begin{equation}
+\label{eq:atk1}
+\sum_{j=1}^{28} \mathrm{coeff}_i(a_j) \cdot s_j \equiv \mathrm{coeff}_i(t) \pmod{q}, \quad \forall i \in \{0,\dots,255\}.
+\end{equation}
+
+\begin{proposition}[Zero-Query Key Inversion, Refuting Theorem~1]
+\label{prop:atk1}
+System~\eqref{eq:atk1} provides $256$ public $\mathbb{F}_q$-equations in $28$ unknowns ($228$ redundant checks). Whenever any $28 \times 28$ submatrix $\mathbf{M}$ of $[\mathrm{coeff}_i(a_j)]$ is invertible over $\mathbb{F}_{8380417}$, $\mathbf{s} = \mathbf{M}^{-1}\mathbf{t}_{0..27} \bmod q$ uniquely recovers $sk_S$ in $\mathcal{O}((l+k)^3)$ field operations with zero signature queries.
+\end{proposition}
+
+Because $q = 8\,380\,417 > 2^{22.99}$, a random $28 \times 28$ matrix over $\mathbb{F}_q$ is invertible with probability $\prod_{j=1}^{28}(1 - q^{-j}) > 1 - 2^{-22.9}$. Across $1000$ randomized trials, $\mathbb{F}_q$ Gaussian elimination on the first $28$ coefficients recovers $sk_S$ in $1000/1000$ trials ($0.026\,\mathrm{ms}$ mean latency). Full secret recovery enables universal signature forgery and refutes Theorem~1 (\textsf{SU-CMA}).
+
+\subsection{ATK-2 --- Zero Honest Verification and Trapdoor Deficit}
+
+Under verbatim parameters ($\eta = 1.5$, $\sigma = 8$, $l+k = 28$), \textsf{Verify} enforces the squared Euclidean ceiling below.
+\begin{equation}
+\label{eq:atk2}
+\|\mathbf{z}\|_2^2 < \eta^2 \sigma^2 (l+k) = 12^2 \times 28 = 4032 \implies \|\mathbf{z}\|_2 < 63.50.
+\end{equation}
+Even if $\mathbf{s} c_1$ were zero, $\mathbf{y} \in \mathcal{R}^{28}$ contains $28 \times 256 = 7168$ Gaussian coordinates of standard deviation $\sigma = 8$, giving $\mathbb{E}[\|\mathbf{y}\|_2] \approx 8\sqrt{7168} \approx 677.3 \gg 63.5$. Adding $\mathbf{s} c_1$ with $\|c_1\|_1 = 39$ pushes $\|\mathbf{z}\|_2$ above $2.0 \times 10^4$ ($64^2 = 4096 > 4032$ on one boundary integer) and rejects $1000/1000$ honest signatures. Also, \textsf{Simul} (line~696) references unbound symbol $\mathbf{z}$ instead of $\mathbf{z}'$. It then calls \textsf{RingSample} at $\sigma = 8$ ($\sigma^2 = 64 < 4 n k = 23\,552$), violating the Micciancio--Peikert smoothing bound~\cite{micciancio2012trapdoors}.
+
+\subsection{ATK-3 and ATK-4 --- \textsf{NT} and \textsf{PSI} Breaks}
+
+Consider ring-patched \LSP{} with $\mathbf{s} \leftarrow \{-d,\dots,d\}_n^{28}$ and widened \textsf{Verify}. \textsf{Sign} (line~680) still outputs $\mathbf{z} = \mathbf{s} \cdot c_1 + \mathbf{y}$ without rejection sampling~\cite{lyubashevsky2012lattice}. Yet the hybrid proof in line~781 of~\cite{poddar2025lasdvs} replaces $\mathbf{z}$ by $\mathcal{D}_{\mathcal{R}_q^{28},\eta\sigma}$ while \textsf{Simul} (line~694) samples $\mathbf{z}' \leftarrow \mathcal{D}_{\mathcal{R}_q^{28},\sigma}$ without $\mathbf{s}\cdot c_1$.
+
+\begin{proposition}[Zero-Key \textsf{NT} and One-Signature \textsf{PSI} Breaks]
+\label{prop:ntpsi}
+In \LSP{}, $\mathbb{E}[\|\mathbf{z}'\|_2] \approx \sigma\sqrt{28n} \approx 677$, whereas $\|\mathbf{s} \cdot c_1 + \mathbf{y}\|_2 > 20\,000$.
+\begin{enumerate}
+\item (\textsf{NT} Break, Refuting Theorem~2.) Any zero-key observer testing $\|\mathbf{z}_{\mathrm{obs}}\|_2 > 2000$ distinguishes \textsf{Sign} from \textsf{Simul} without $sk_V$ ($1000/1000$ trials, $\mathsf{Adv}^{\mathrm{NT}} = 0.500$).
+\item (\textsf{PSI} Break, Refuting Theorem~3.) In the \textsf{PSI} game (\S3.2, lines~598--611 of~\cite{poddar2025lasdvs}), $\mathcal{A}$ holds $(sk_{S_0}, sk_{S_1}) = (\mathbf{s}_0, \mathbf{s}_1)$ without $sk_V$ and reads $(\mathbf{c}_0, c_1, \mathbf{z})$ directly off the wire. Because $\mathbf{z} - \mathbf{s}_b \cdot c_1 = \mathbf{y}$ has norm $\approx 677$ whereas $\mathbf{z} - \mathbf{s}_{1-b} \cdot c_1 = (\mathbf{s}_b - \mathbf{s}_{1-b})\cdot c_1 + \mathbf{y}$ exceeds $28\,000$, testing $\|\mathbf{z} - \mathbf{s}_0 \cdot c_1\|_2 < \|\mathbf{z} - \mathbf{s}_1 \cdot c_1\|_2$ identifies $b \in \{0,1\}$ in one signature ($1000/1000$ trials, $\mathsf{Adv}^{\mathrm{PSI}} = 0.500$).
+\end{enumerate}
+\end{proposition}
+
+\subsection{ATK-5 --- Split-Trapdoor Counterexample Refuting Theorem~4}
+
+In \LS{}, \textsf{VerKeyGen} outputs $sk_V = (\mathbf{R}_{b_0}, \mathbf{R}_{b_1})$ for independent public syndromes $(\mathbf{b}_0, \mathbf{b}_1)$. \textsf{Verify} (line~687) reads only $\mathbf{R}_{b_0}$, whereas \textsf{Simul} (line~696) reads only $\mathbf{R}_{b_1}$.
+
+\begin{proposition}[Information-Theoretic Impossibility of \textsf{ND} Extraction]
+\label{prop:atk5}
+Let the verifier delegate $W = \mathbf{R}_{b_1}$ to a third party $\mathcal{F}$. Then $\mathcal{F}$ executes \textsf{Simul} identically to $V$ and passes \textsf{Verify} with probability $1$. Because $\mathbf{b}_0$ admits exponentially many distinct trapdoors $\mathbf{R}_{b_0} \ne \mathbf{R}_{b_0}'$ (and remains valid even when $\mathbf{b}_0$ is sampled uniformly without any trapdoor), no extractor $\mathcal{E}^W$ can recover $\mathbf{R}_{b_0}$, refuting Theorem~4~\cite{poddar2025lasdvs}.
+\end{proposition}
+
+Inspection of line~1021 in~\cite{poddar2025lasdvs} pinpoints the proof collapse. The reduction embeds an LWE challenge into $\mathbf{b}_0$ and claims $\mathcal{E}$ inverts $\mathbf{c}_0^* = \mathbf{b}_0 s^* + \mathbf{e}_0^*$ to recover $(s^*, \mathbf{e}_0^*)$. However, a simulator delegated $\mathbf{R}_{b_1}$ never inverts $\mathbf{c}_0^*$ or accesses $\mathbf{R}_{b_0}$.
+
+\section{Repaired Construction --- \SFLS{}}
+\label{sec:repair}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig_sf_lasdvs_eval.pdf}
+\caption{Empirical C11 evaluation across $1000$ randomized trials on an x86-64 workstation (AMD Ryzen Threadripper 7960X, Clang~22 \texttt{-O3 -std=c11}) comparing \LS{} / \LSP{}~\cite{poddar2025lasdvs} against \SFLS{}.}
+\label{fig:eval}
+\end{figure*}
+
+\subsection{Design Rationale and Parameterization}
+
+To eliminate all five vulnerabilities without slow and bulky lattice trapdoors, \SFLS{} enforces four structural invariants over $\mathcal{R}_q = \mathbb{Z}_{8380417}[X]/(X^{256}+1)$.
+\begin{enumerate}
+\item \emph{Underdetermined Module Keys.} We set $(k_{\mathrm{ring}}, \ell) = (4, 9)$ and short bound $\eta = 2$. Public matrix $\mathbf{A} \in \mathcal{R}_q^{4 \times 9}$ maps $2304$ secret coordinates in $[-\eta,\eta]$ to $1024$ $\mathbb{Z}_q$-equations ($1280$-dimensional $\mathbb{F}_q$-kernel, $167.9$-bit classical Core-SVP security).
+\item \emph{Unified Single-Secret Verifier Key.} A single $32\,\mathrm{B}$ seed expands to $\mathbf{s}_V \in [-\eta,\eta]_n^9$, generating both the ring key $\mathbf{t}_V = \mathbf{A}\mathbf{s}_V \in \mathcal{R}_q^4$ and rank-$5$ KEM key $\mathbf{p}_V = \mathbf{B}_{\mathrm{kem}}\mathbf{s}_{V,0..4} + \mathbf{e}_V \in \mathcal{R}_q^5$ ($165.3$-bit combined Core-SVP security). Any simulator or verifier must possess $\mathbf{s}_V$.
+\item \emph{Sequential AOS Ring with Exact Rejection Bijection.} With $B_{\mathrm{mask}} = 2^{17} = 131\,072$, $\kappa = 39$ and $B_{\mathrm{resp}} = B_{\mathrm{mask}} - \eta\kappa = 130\,994$, both \textsf{Sign} and \textsf{Simul} produce accepted responses $(\mathbf{z}_S, \mathbf{z}_V)$ uniformly distributed on $[-B_{\mathrm{resp}}, B_{\mathrm{resp}}]_n^{18}$ ($\Delta_{\mathrm{TV}} = 0$).
+\item \emph{Zero-Error FO-MLWE Challenge Envelope.} Rank-$5$ deterministic FO encryption hides the signer-branch hash $h_0 \in \{0,1\}^{256}$ under $\mathbf{p}_V$ with worst-case noise $10\,242 \ll 2\,095\,104 = \lfloor q/4 \rfloor$ ($204.6\times$ zero-error margin) and rejects any malleated ciphertext (\textsf{SU-CMA}).
+\end{enumerate}
+
+\subsection{Protocol Algorithms}
+
+Public parameters fix $\mathbf{A} \leftarrow \mathcal{R}_q^{4 \times 9}$, $\mathbf{B}_{\mathrm{kem}} \leftarrow \mathcal{R}_q^{5 \times 5}$ and SHAKE256 domain-separated random oracles $H_0$, $H_1$, $G_{\mathrm{coin}}$, $G_{\mathrm{kdf}}$ and $\mathsf{Expand}_\kappa : \{0,1\}^{256} \to \mathbf{B}_{39}$. Define $p k_{\mathrm{all}} = (\mathbf{t}_S, \mathbf{t}_V, \mathbf{p}_V)$.
+
+\textbf{1) \textsf{SignKeyGen}$(pp)$ and \textsf{VerKeyGen}$(pp)$.} Sample $32\,\mathrm{B}$ seeds $\mathsf{seed}_S$ and $\mathsf{seed}_V$. Expand $\mathbf{s}_S \leftarrow [-\eta,\eta]_n^9$ and set $pk_S = \mathbf{t}_S = \mathbf{A}\mathbf{s}_S \in \mathcal{R}_q^4$. Expand $\mathbf{s}_V \leftarrow [-\eta,\eta]_n^9$ and $\mathbf{e}_V \leftarrow [-\eta,\eta]_n^5$, then publish $pk_V = (\mathbf{t}_V, \mathbf{p}_V) = (\mathbf{A}\mathbf{s}_V,\; \mathbf{B}_{\mathrm{kem}}\mathbf{s}_{V,0..4} + \mathbf{e}_V)$.
+
+\textbf{2) Deterministic Envelope $\mathsf{Encap}_{\mathrm{FO}}(\mathbf{p}_V, m, \mathbf{w}_0, \mu)$.} Given $m \in \{0,1\}^{256}$, derive $\mathsf{coin} = G_{\mathrm{coin}}(m, \mathbf{w}_0, \mathbf{p}_V, \mu)$ and expand $\mathbf{r}_{\mathrm{kem}}, \mathbf{e}_1 \leftarrow [-\eta,\eta]_n^5$ and $e_2 \leftarrow [-\eta,\eta]_n$. Compute the rank-$5$ Module-LWE ciphertext and $64\,\mathrm{B}$ keystream below.
+\begin{align}
+\mathbf{u}_{\mathrm{kem}} &= \mathbf{B}_{\mathrm{kem}}^\top \mathbf{r}_{\mathrm{kem}} + \mathbf{e}_1 \in \mathcal{R}_q^5, \nonumber\\
+v_{\mathrm{kem}} &= \langle \mathbf{p}_V, \mathbf{r}_{\mathrm{kem}} \rangle + e_2 + \lfloor (q-1)/2 \rfloor \cdot m(X) \in \mathcal{R}_q, \label{eq:kem}\\
+(K_{\mathrm{mask}}, K_{\mathrm{tag}}) &= G_{\mathrm{kdf}}(m, \mathbf{u}_{\mathrm{kem}}, v_{\mathrm{kem}}) \in \{0,1\}^{256} \times \{0,1\}^{256}. \nonumber
+\end{align}
+
+\textbf{3) \textsf{Sign}$(pp, \mathbf{s}_S, pk_{\mathrm{all}}, \mu)$.} Sample $\mathbf{y}_S \leftarrow [-B_{\mathrm{mask}}, B_{\mathrm{mask}}]_n^9$, $\mathbf{z}_V \leftarrow [-B_{\mathrm{resp}}, B_{\mathrm{resp}}]_n^9$ and $m \leftarrow \{0,1\}^{256}$. Compute $\mathbf{w}_0 = \mathbf{A}\mathbf{y}_S$, $h_1 = H_1(\mathbf{w}_0, pk_{\mathrm{all}}, \mu)$, $c_V = \mathsf{Expand}_\kappa(h_1)$, $\mathbf{w}_1 = \mathbf{A}\mathbf{z}_V - c_V \mathbf{t}_V$, $h_0 = H_0(\mathbf{w}_1, pk_{\mathrm{all}}, \mu)$ and $c_S = \mathsf{Expand}_\kappa(h_0)$. Set $\mathbf{z}_S = \mathbf{y}_S + c_S \mathbf{s}_S$. If $\|\mathbf{z}_S\|_\infty > B_{\mathrm{resp}}$, restart. Otherwise run $\mathsf{Encap}_{\mathrm{FO}}(\mathbf{p}_V, m, \mathbf{w}_0, \mu)$, set $\mathsf{ct}_{h_0} = (h_0 \oplus K_{\mathrm{mask}}) \parallel K_{\mathrm{tag}}$ and output $\sigma_{\mathrm{sf}} = (\mathbf{u}_{\mathrm{kem}}, v_{\mathrm{kem}}, \mathsf{ct}_{h_0}, \mathbf{z}_S, \mathbf{z}_V)$.
+
+\textbf{4) \textsf{Simul}$(pp, \mathbf{s}_V, pk_{\mathrm{all}}, \mu)$.} Sample $\mathbf{y}_V \leftarrow [-B_{\mathrm{mask}}, B_{\mathrm{mask}}]_n^9$, $\mathbf{z}_S \leftarrow [-B_{\mathrm{resp}}, B_{\mathrm{resp}}]_n^9$ and $m \leftarrow \{0,1\}^{256}$. Compute $\mathbf{w}_1 = \mathbf{A}\mathbf{y}_V$, $h_0 = H_0(\mathbf{w}_1, pk_{\mathrm{all}}, \mu)$, $c_S = \mathsf{Expand}_\kappa(h_0)$, $\mathbf{w}_0 = \mathbf{A}\mathbf{z}_S - c_S \mathbf{t}_S$, $h_1 = H_1(\mathbf{w}_0, pk_{\mathrm{all}}, \mu)$ and $c_V = \mathsf{Expand}_\kappa(h_1)$. Set $\mathbf{z}_V = \mathbf{y}_V + c_V \mathbf{s}_V$. If $\|\mathbf{z}_V\|_\infty > B_{\mathrm{resp}}$, restart. Otherwise encapsulate $h_0$ via $\mathsf{Encap}_{\mathrm{FO}}(\mathbf{p}_V, m, \mathbf{w}_0, \mu)$ and output $\sigma_{\mathrm{sf}}$.
+
+\textbf{5) \textsf{Verify}$(pp, \mathbf{s}_V, pk_{\mathrm{all}}, \mu, \sigma_{\mathrm{sf}})$.} Reject if $\|\mathbf{z}_S\|_\infty > B_{\mathrm{resp}}$ or $\|\mathbf{z}_V\|_\infty > B_{\mathrm{resp}}$. Decode $d(X) = v_{\mathrm{kem}} - \langle \mathbf{u}_{\mathrm{kem}}, \mathbf{s}_{V,0..4} \rangle \bmod^\pm q$ bit-by-bit via $m'_i = \mathbf{1}[|d_i| > \lfloor q/4 \rfloor]$. Derive $(K'_{\mathrm{mask}}, K'_{\mathrm{tag}}) = G_{\mathrm{kdf}}(m', \mathbf{u}_{\mathrm{kem}}, v_{\mathrm{kem}})$, verify the trailing $32\,\mathrm{B}$ tag of $\mathsf{ct}_{h_0}$ and unmask $h'_0$. Reconstruct $c'_S = \mathsf{Expand}_\kappa(h'_0)$ and $\mathbf{w}'_0 = \mathbf{A}\mathbf{z}_S - c'_S \mathbf{t}_S$. Re-run $\mathsf{Encap}_{\mathrm{FO}}(\mathbf{p}_V, m', \mathbf{w}'_0, \mu)$ and reject unless $(\mathbf{u}'_{\mathrm{kem}}, v'_{\mathrm{kem}}) = (\mathbf{u}_{\mathrm{kem}}, v_{\mathrm{kem}})$. Finally compute $h'_1 = H_1(\mathbf{w}'_0, pk_{\mathrm{all}}, \mu)$, $c'_V = \mathsf{Expand}_\kappa(h'_1)$ and $\mathbf{w}'_1 = \mathbf{A}\mathbf{z}_V - c'_V \mathbf{t}_V$, accepting iff $H_0(\mathbf{w}'_1, pk_{\mathrm{all}}, \mu) = h'_0$.
+
+\subsection{Security Analysis}
+
+\begin{theorem}[Zero-Error Completeness, Unconditional \textsf{NT}/\textsf{PSI} Symmetry, \textsf{SU-CMA} and \textsf{ND}]
+\label{thm:main}
+Under the $(k_{\mathrm{ring}}, \ell, k_{\mathrm{kem}}, \eta) = (4, 9, 5, 2)$ parameterization over $\mathcal{R}_{8380417}$ in the random oracle model, \SFLS{} satisfies four guarantees.
+\begin{enumerate}
+\item \emph{Deterministic Zero-Error Completeness.} Every coefficient of $e_{\mathrm{tot}} = \langle \mathbf{e}_V, \mathbf{r}_{\mathrm{kem}} \rangle + e_2 - \langle \mathbf{e}_1, \mathbf{s}_{V,0..4} \rangle$ satisfies $|e_{\mathrm{tot},i}| \le 5(256 \cdot 4) + 2 + 5(256 \cdot 4) = 10\,242 < 2\,095\,104 = \lfloor q/4 \rfloor$, yielding zero decryption errors and mean $3.94$ rejection attempts per signature.
+\item \emph{Perfect \textsf{NT} and Computational \textsf{PSI}.} Because $\|c_S \mathbf{s}_S\|_\infty \le 78$ and $\|c_V \mathbf{s}_V\|_\infty \le 78$, conditioning on $\|\mathbf{z}_S\|_\infty, \|\mathbf{z}_V\|_\infty \le 130\,994$ induces a $1$-to-$1$ uniform bijection between \textsf{Sign} and \textsf{Simul} coins ($\Delta_{\mathrm{TV}} = 0$). Under rank-$5$ $\mathrm{MLWE}_{5,6,\eta}$ ($165.3$ Core-SVP bits), $(h_0, c_S)$ is computationally hidden from any \textsf{PSI} adversary holding $(sk_{S_0}, sk_{S_1})$ without $\mathbf{s}_V$.
+\item \emph{\textsf{SU-CMA} and \textsf{ND}.} Forging a fresh message-signature pair reduces to $\mathrm{MSIS}_{4,9,B_{\mathrm{sis}}}$ at $B_{\mathrm{sis}} = 262\,144$ ($245.0$ Core-SVP bits), while FO re-encryption prevents ciphertext mutation on queried transcripts. Forking any non-trivial delegator on $H_0$ or $H_1$ extracts a short MSIS witness $(\Delta \mathbf{z}, \Delta c)$ against $\mathbf{t}_S = \mathbf{A}\mathbf{s}_S$ or $\mathbf{t}_V = \mathbf{A}\mathbf{s}_V$.
+\end{enumerate}
+\end{theorem}
+
+\section{Formal Verification and C11 Evaluation}
+\label{sec:eval}
+
+\begin{table}[!t]
+\caption{Key Size, Wire Footprint and Security Comparison ($q = 8\,380\,417$, $n = 256$)}
+\label{tab:comp}
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Metric / Property & \LS{}~\cite{poddar2025lasdvs} & Patched \LSP{} & \SFLS{} (Ours) \\
+\midrule
+Signer SK $|sk_S|$ & $28\,\mathrm{B}$ ($0$-sig broken) & $9\,800\,\mathrm{B}$ & $\mathbf{32\,\mathrm{B}}$ (seed) \\
+Verifier SK $|sk_V|$ & $176\,640\,\mathrm{B}$ (dual trap.) & $176\,640\,\mathrm{B}$ & $\mathbf{32\,\mathrm{B}}$ ($5520\times$ smaller) \\
+Verifier PK $|pk_V|$ & $41\,216\,\mathrm{B}$ ($56$ $\mathcal{R}_q$ polys) & $41\,216\,\mathrm{B}$ & $\mathbf{6\,624\,\mathrm{B}}$ ($6.22\times$ smaller) \\
+Signature $|\sigma|$ & $43\,776\,\mathrm{B}$ ($42.75\,\mathrm{KiB}$) & $43\,776\,\mathrm{B}$ & $\mathbf{14\,848\,\mathrm{B}}$ ($\mathbf{14.50\,\mathrm{KiB}}$) \\
+Honest Verify Rate & $0 / 1000$ ($0.0\%$) & $1000 / 1000$ & $\mathbf{1000 / 1000}$ ($\mathbf{100.0\%}$) \\
+\textsf{SU-CMA} ($0$-Sig / Mal.) & Broken ($1000/1000$) & Unchecked FO & $\mathbf{0 / 1000}$ ($\ge 165.3\,\mathrm{b}$) \\
+\textsf{NT} $\mathsf{Adv}^{\mathrm{NT}}$ ($1$-Sig) & N/A ($0\%$ verify) & Broken ($0.500$) & $\mathbf{0.014}$ ($\Delta_{\mathrm{TV}} = 0$) \\
+\textsf{PSI} $\mathsf{Adv}^{\mathrm{PSI}}$ ($1$-Sig) & N/A ($0\%$ verify) & Broken ($0.500$) & $\mathbf{0.011}$ (coin-flip) \\
+\textsf{ND} Split-Key Deleg. & Broken ($1000/1000$) & Broken ($1000/1000$) & $\mathbf{0 / 1000}$ (unified $\mathbf{s}_V$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Machine-Checked Lean~4.31.0 Proofs.} We formalized twenty-eight theorems across four modules in Lean~4.31.0~\cite{moura2021lean4} over Mathlib (\texttt{VerifiedSFLaSDVS}). Module~1 proves $256$-point NTT root congruence ($1753^{256} \equiv -1 \pmod{8380417}$) and zero-query linear inversion of $\mathbf{s} \in \mathbb{Z}^{28}$. It also verifies the squared ceiling deficit $12^2 \cdot 28 = 4032 < 64^2$ and the smoothing gap $8^2 < 23\,552$. Module~2 proves reverse-triangle norm separation for \textsf{NT} and \textsf{PSI} breaks alongside \SFLS{}'s $[-130\,994, 130\,994]$ uniform rejection bijection and $18$-bit lossless packing ($261\,989 < 2^{18}$). Module~3 proves functional decoupling of $(\mathbf{R}_{b_0}, \mathbf{R}_{b_1})$ and information-theoretic non-extractability of $\mathbf{R}_{b_0}$, followed by $H_1$-forking witness extraction for unified $\mathbf{s}_V$. Module~4 verifies the $10\,242 < 2\,095\,104$ zero-error decryption bound ($204.6\times$ margin), dual-branch AOS completeness, FO non-malleability and exact byte reductions. Cold compilation with \texttt{-DwarningAsError=true} and \texttt{\#print axioms} confirms zero \texttt{sorryAx} across all twenty-eight theorems.
+
+\textbf{Native C11 Benchmarks.} We implemented \LS{}, \LSP{} and \SFLS{} in standalone C11 with $256$-point negacyclic NTTs and FIPS-202 SHAKE256. Benchmarks ran on an x86-64 workstation (AMD Ryzen Threadripper 7960X, $384\,\mathrm{GB}$ RAM, Clang~22.0 \texttt{-O3}). Table~\ref{tab:comp} and Fig.~\ref{fig:eval} report results over $1000$ randomized trials. On \LS{}, zero-query $\mathbb{F}_q$ Gaussian elimination recovers $sk_S$ in $1000/1000$ trials ($0.0258\,\mathrm{ms}$). Verbatim \textsf{Verify} accepts $0/1000$ honest signatures while split-key $\mathbf{R}_{b_1}$ delegation succeeds in $1000/1000$ trials. On \LSP{}, one-signature \textsf{NT} and \textsf{PSI} distinguishers each succeed in $1000/1000$ trials ($\mathsf{Adv} = 0.5000$). On \SFLS{}, $1000/1000$ honest \textsf{Sign} ($1.526\,\mathrm{ms}$) and \textsf{Simul} ($1.605\,\mathrm{ms}$) outputs pass \textsf{Verify} in $0.485\,\mathrm{ms}$. Key recovery, malleability and partial delegation attacks all drop to $0/1000$ while \textsf{NT} and \textsf{PSI} advantages match coin flips ($0.014$ and $0.011$). Verifier secret keys shrink $5520\times$ ($176.6\,\mathrm{KB} \to 32\,\mathrm{B}$) and wire signatures shrink $66.1\%$ ($43\,776\,\mathrm{B} \to 14\,848\,\mathrm{B}$).
+
+\section{Conclusion and Preliminary Disclaimer}
+\label{sec:conclusion}
+
+We showed that \LS{}~\cite{poddar2025lasdvs} suffers from zero-query public-key inversion ($0.026\,\mathrm{ms}$) and $0\%$ verbatim honest verification. Ring-patched \LSP{} still suffers $100\%$ one-signature breaks of non-transferability and signer anonymity alongside $100\%$ partial-key delegation without full key extraction. Our trapdoor-free repair \SFLS{} restores $\ge 165.3$-bit Core-SVP security, zero-error FO decryption and exact $\Delta_{\mathrm{TV}} = 0$ simulation symmetry. It cuts signature size by $66.1\%$, verifies in $0.485\,\mathrm{ms}$ and is backed by twenty-eight machine-checked Lean~4.31.0 theorems.
+
+\textbf{Preliminary Work Notice.} This document is an unrefereed preliminary working draft released strictly ``AS IS'' for academic verification. All intellectual property and credit for external schemes remain exclusively with their original authors.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

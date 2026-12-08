@@ -1,0 +1,36 @@
+{
+  "machine": "AMD Ryzen Threadripper 7960X (24C/48T, Windows 11 x64)",
+  "cpu": "AMD Ryzen Threadripper 7960X 24C/48T",
+  "compiler": "Clang 22.0 (-O3 -std=c11, x86_64-pc-windows-msvc)",
+  "trials": 1000,
+  "lasdvs": {
+    "pk_scalar_0sig_recovery": 1000,
+    "pk_linear_solve_ms": 0.025832,
+    "verbatim_honest_verify_ok": 0,
+    "patched_nt_distinguished": 1000,
+    "patched_nt_adv": 0.5000,
+    "patched_psi_signer_identified": 1000,
+    "patched_psi_adv": 0.5000,
+    "split_trapdoor_delegation_ok": 1000,
+    "skS_bytes": 28,
+    "skV_bytes": 176640,
+    "sig_bytes": 43776
+  },
+  "sf_lasdvs": {
+    "honest_sign_verify_ok": 1000,
+    "honest_simul_verify_ok": 1000,
+    "pk_0sig_recovery": 0,
+    "su_cma_malleated_accepted": 0,
+    "nt_hits": 514,
+    "nt_adv": 0.0140,
+    "psi_hits": 489,
+    "psi_adv": 0.0110,
+    "partial_key_delegation_accepted": 0,
+    "sign_ms": 1.526217,
+    "simul_ms": 1.604789,
+    "verify_ms": 0.484581,
+    "skS_seed_bytes": 32,
+    "skV_seed_bytes": 32,
+    "sig_bytes": 14848
+  }
+}
