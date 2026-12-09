@@ -1,5 +1,9 @@
 # `[Preliminary Work]` `verified-sf-lasdvs`: Five-Theorem Cryptanalysis of `LaSDVS` (`arXiv:2504.16571v2`) and Trapdoor-Free Sequential-Ring Repair (`SF-LaSDVS`) in Lean 4.31.0 & C11
 
+> [!WARNING]
+> **Status: unreviewed preliminary analysis.** This work has not been peer reviewed, and the original authors have not yet been contacted. The findings, attack models, and benchmark figures may contain errors or overstatements; the C11 baselines are mostly our own reimplementation of the original scheme, and the Lean proofs cover simplified algebraic models, not the full protocol. Corrections from the original authors and the community are welcome via GitHub issues.
+
+
 > [!NOTE]
 > **Preliminary Work, Disclaimer & Original Authors' Rights Notice**
 > - **Preliminary Work Status**: This repository and its companion manuscript (`paper/main.pdf`) constitute an **unrefereed preliminary working draft** (December 2026, not yet peer-reviewed), shared strictly `"AS IS"` without warranty of any kind for academic verification and discussion.
